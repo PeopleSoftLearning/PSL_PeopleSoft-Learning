@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CI XML Field Resequencer — PeopleSoft</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --navy: #1F3864; --blue: #2E75B6; --ltblue: #D6E4F0;
+  --green: #1E6B3A; --ltgrn: #E2EFDA;
+  --red: #7B0000; --ltred: #FCE4D6;
+  --amber: #7F6000; --ltamb: #FFF2CC;
+  --grey: #F5F5F5; --mid: #595959; --white: #fff;
+  --mono: 'Courier New', monospace;
+}
+body { font-family: Arial, sans-serif; font-size: 14px; background: #ECEFF4; color: #1a1a1a; min-height: 100vh; }
+
+/* HEADER */
+header { background: var(--navy); padding: 12px 24px; display: flex; align-items: center; gap: 14px; }
+.logo { width: 32px; height: 32px; background: var(--blue); border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: white; font-weight: bold; flex-shrink: 0; }
+.hdr-main { flex: 1; }
+.hdr-main h1 { color: white; font-size: 16px; font-weight: 700; }
+#headerSub { color: #B8CCE4; font-size: 12px; margin-top: 2px; }
+#headerMeta { display: none; text-align: right; }
+#headerMeta label { color: #B8CCE4; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; display: block; margin-bottom: 4px; }
+#projectLabel {
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25);
+  border-radius: 4px; color: white; font-size: 12px; padding: 4px 10px;
+  width: 220px; outline: none; font-family: Arial;
+}
+#projectLabel:focus { background: rgba(255,255,255,.2); }
+#projectLabel::placeholder { color: rgba(255,255,255,.4); }
+
+/* LAYOUT */
+.wrap { max-width: 880px; margin: 14px auto; padding: 0 18px; }
+
+/* STEPS */
+.steps { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.step { background: white; border-radius: 6px; padding: 9px 12px; border-left: 3px solid var(--blue); box-shadow: 0 1px 3px rgba(0,0,0,.07); display: flex; gap: 9px; align-items: flex-start; }
+.step-num { background: var(--blue); color: white; font-size: 10px; font-weight: 700; border-radius: 3px; padding: 2px 6px; flex-shrink: 0; margin-top: 1px; }
+.step-title { font-weight: 700; font-size: 12px; margin-bottom: 2px; }
+.step-desc { font-size: 11px; color: var(--mid); line-height: 1.45; }
+
+/* DROP ZONE */
+#dropzone {
+  background: white; border: 2px dashed #B0C4DE; border-radius: 8px;
+  padding: 26px 24px; text-align: center; cursor: pointer;
+  transition: border-color .2s, background .2s, padding .2s;
+  margin-bottom: 14px; user-select: none;
+}
+#dropzone:hover, #dropzone.drag { border-color: var(--blue); background: var(--ltblue); }
+#dropzone.loaded { border-color: var(--green); border-style: solid; background: var(--ltgrn); padding: 11px 20px; cursor: default; }
+.dz-icon { font-size: 34px; margin-bottom: 6px; }
+#dropzone h2 { font-size: 14px; font-weight: 700; color: var(--navy); }
+#dropzone p { font-size: 12px; color: var(--mid); margin-top: 3px; line-height: 1.5; }
+
+/* PANEL */
+.panel { background: white; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.07); margin-bottom: 12px; overflow: hidden; }
+.panel-hdr { background: var(--navy); color: white; padding: 8px 14px; font-weight: 700; font-size: 12px; }
+.panel-body { padding: 12px 14px; }
+
+/* ALERT */
+.alert { border-radius: 5px; padding: 9px 12px; margin-bottom: 10px; font-size: 12px; line-height: 1.55; display: flex; gap: 9px; align-items: flex-start; }
+.alert-icon { font-size: 13px; flex-shrink: 0; margin-top: 1px; }
+.alert-info  { background: var(--ltblue); border-left: 3px solid var(--blue);  color: var(--navy); }
+.alert-ok    { background: var(--ltgrn);  border-left: 3px solid var(--green); color: var(--green); }
+.alert-warn  { background: var(--ltred);  border-left: 3px solid var(--red);   color: var(--red); }
+.alert-amber { background: var(--ltamb);  border-left: 3px solid var(--amber); color: var(--amber); }
+
+/* INFO ROW */
+.info-row { display: flex; gap: 24px; margin-bottom: 10px; flex-wrap: wrap; }
+.info-label { font-size: 10px; color: var(--mid); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+.info-val { font-size: 13px; font-weight: 700; color: var(--navy); font-family: var(--mono); margin-top: 2px; }
+
+/* TABLE */
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { background: var(--grey); text-align: left; padding: 7px 10px; font-weight: 700; color: var(--navy); border-bottom: 2px solid #D0D8E4; }
+td { padding: 6px 10px; border-bottom: 1px solid #EEE; }
+tr:last-child td { border-bottom: none; }
+tr.needs-move td { background: var(--ltamb); }
+.mono { font-family: var(--mono); }
+
+/* BADGE */
+.badge { display: inline-block; padding: 2px 7px; border-radius: 20px; font-size: 11px; font-weight: 700; }
+.badge-warn  { background: var(--ltred);  color: var(--red); }
+.badge-ok    { background: var(--ltgrn);  color: var(--green); }
+.badge-blue  { background: var(--ltblue); color: var(--blue); }
+.badge-amber { background: var(--ltamb);  color: var(--amber); }
+
+/* CHANGE LOG */
+.change-log { background: var(--grey); border-radius: 5px; padding: 10px 14px; font-family: var(--mono); font-size: 12px; line-height: 1.9; }
+
+/* BUTTONS */
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: 5px; border: none; font-size: 13px; font-weight: 700; cursor: pointer; transition: opacity .15s; }
+.btn:hover { opacity: .87; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn-green { background: var(--green); color: white; }
+.btn-grey  { background: #DDE3ED; color: #333; }
+.actions { display: flex; gap: 10px; margin-top: 12px; }
+
+#analysis { display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">CI</div>
+  <div class="hdr-main">
+    <h1>CI XML Field Resequencer</h1>
+    <div id="headerSub">PeopleSoft HCM &nbsp;|&nbsp; Drop a CI project XML file to begin</div>
+  </div>
+  <div id="headerMeta">
+    <label for="projectLabel">Project / Client</label>
+    <input id="projectLabel" type="text" placeholder="e.g. Onboarding, HR92U053 Phase 2…" oninput="updateHeader()">
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- STEPS -->
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div><div class="step-title">Drop your XML file</div>
+      <div class="step-desc">Drag the exported CI project XML below, or click to browse. CI name is detected automatically.</div></div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div><div class="step-title">Review the analysis</div>
+      <div class="step-desc">See current field order and exactly what changes before anything is applied.</div></div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div><div class="step-title">Download &amp; import</div>
+      <div class="step-desc">Apply &amp; Download the fixed XML, then import via App Designer: <em>Tools → Copy Project → From File</em>.</div></div>
+    </div>
+  </div>
+
+  <!-- FILE INPUT lives here — OUTSIDE the dropzone so innerHTML swaps never destroy it -->
+  <input type="file" id="fileInput" accept=".xml,.XML" style="display:none" onchange="handleFile(this.files[0])">
+
+  <!-- DROP ZONE -->
+  <div id="dropzone">
+    <div class="dz-icon">📂</div>
+    <h2>Drop CI Project XML here or click to browse</h2>
+    <p>Only 5 <strong>nSeq</strong> values change — COMPANY, BUSINESS_UNIT, REG_REGION, EFFDT_0, EFFSEQ.<br>Everything else in the file is untouched.</p>
+  </div>
+
+  <!-- ANALYSIS -->
+  <div id="analysis">
+
+    <div class="panel">
+      <div class="panel-hdr">📋 File Summary</div>
+      <div class="panel-body">
+        <div class="info-row">
+          <div><div class="info-label">File</div><div class="info-val" id="infoFile">—</div></div>
+          <div><div class="info-label">CI Name</div><div class="info-val" id="infoCi">—</div></div>
+          <div><div class="info-label">Status</div><div class="info-val" id="infoStatus">—</div></div>
+        </div>
+        <div id="alertBox"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-hdr">🔍 Current JOB Scroll — Key Fields (before change)</div>
+      <div class="panel-body">
+        <p style="font-size:11px;color:var(--mid);margin-bottom:8px;">
+          Rows in <span style="background:var(--ltamb);padding:1px 5px;border-radius:3px;color:var(--amber);font-weight:700;">amber</span> need to move before EFFDT_0.
+          Fields marked <em>"Validated using SETID"</em> do <strong>not</strong> need to move — once COMPANY and BUSINESS_UNIT are correctly sequenced, their SETID context is automatically correct.
+        </p>
+        <table>
+          <thead><tr><th>Seq</th><th>Field</th><th>Status</th></tr></thead>
+          <tbody id="fieldTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-hdr">✅ Proposed Changes</div>
+      <div class="panel-body">
+        <div class="change-log" id="changeLog"></div>
+        <div class="actions">
+          <button class="btn btn-green" id="btnApply" onclick="applyAndDownload()">⬇ Apply &amp; Download Fixed XML</button>
+          <button class="btn btn-grey" onclick="resetTool()">↺ Start over</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /analysis -->
+</div><!-- /wrap -->
+
+<script>
+'use strict';
+
+// ── State ──────────────────────────────────────────────────────────────────
+let xmlContent = '';
+let xmlFileName = '';
+let detectedCi  = '';
+
+const TARGET = [
+  { name: 'COMPANY',       seq: 160 },
+  { name: 'BUSINESS_UNIT', seq: 161 },
+  { name: 'REG_REGION',    seq: 162 },
+  { name: 'EFFDT_0',       seq: 163 },
+  { name: 'EFFSEQ',        seq: 164 },
+];
+const KEY_FIELDS     = new Set(TARGET.map(t => t.name));
+const CONTEXT_FIELDS = new Set(['DEPTID','JOBCODE','LOCATION','SAL_ADMIN_PLAN','EMPL_CLASS']);
+const ALL_FIELDS     = new Set([...KEY_FIELDS, ...CONTEXT_FIELDS]);
+
+// ── Wire up the dropzone (done once, never torn down) ──────────────────────
+const dz = document.getElementById('dropzone');
+
+dz.addEventListener('click', () => document.getElementById('fileInput').click());
+
+dz.addEventListener('dragover', e => {
+  e.preventDefault();
+  if (!dz.classList.contains('loaded')) dz.classList.add('drag');
+});
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => {
+  e.preventDefault();
+  dz.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+
+// ── File handling ──────────────────────────────────────────────────────────
+function handleFile(file) {
+  if (!file) return;
+  xmlFileName = file.name;
+  const reader = new FileReader();
+  reader.onload = e => {
+    xmlContent = e.target.result;
+    analyze();
+  };
+  reader.readAsText(file);
+}
+
+// ── Parse ──────────────────────────────────────────────────────────────────
+function parseJobFields(xml) {
+  const lines = xml.split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const nm = lines[i].match(/<szBcItemName>(.*?)<\/szBcItemName>/);
+    if (!nm) continue;
+    let seq = null, rec = null;
+    for (let j = i + 1; j < Math.min(i + 20, lines.length); j++) {
+      const sm = lines[j].match(/<nSeq>(\d+)<\/nSeq>/);
+      const rm = lines[j].match(/<szRecName>(.*?)<\/szRecName>/);
+      if (sm && seq === null) seq = parseInt(sm[1]);
+      if (rm && rec === null) rec = rm[1];
+      if (seq !== null && rec !== null) break;
+    }
+    if (rec === 'JOB' && seq !== null) out.push({ name: nm[1], seq });
+  }
+  return out.sort((a, b) => a.seq - b.seq);
+}
+
+function getCiName(xml) {
+  const m = xml.match(/<szBcName>(.*?)<\/szBcName>/);
+  return m ? m[1] : 'Unknown';
+}
+
+// ── Analyze ────────────────────────────────────────────────────────────────
+function analyze() {
+  const fields = parseJobFields(xmlContent);
+  detectedCi   = getCiName(xmlContent);
+
+  const found = {};
+  fields.forEach(f => { if (KEY_FIELDS.has(f.name)) found[f.name] = f.seq; });
+
+  const missing        = TARGET.filter(t => !(t.name in found)).map(t => t.name);
+  const alreadyCorrect = TARGET.every(t => found[t.name] === t.seq);
+  const needsReorder   = (found['COMPANY'] || 999) >= (found['EFFDT_0'] || 0)
+                      || (found['BUSINESS_UNIT'] || 999) >= (found['EFFDT_0'] || 0);
+
+  // Summary
+  document.getElementById('infoFile').textContent = xmlFileName;
+  document.getElementById('infoCi').textContent   = detectedCi;
+
+  // Alert
+  const ab = document.getElementById('alertBox');
+  if (missing.length) {
+    ab.innerHTML = alert_('warn', '⚠', `<strong>Cannot proceed.</strong> Missing fields in JOB scroll: ${missing.join(', ')}. This may be the wrong file or a different CI version.`);
+    document.getElementById('infoStatus').innerHTML = badge('warn','⚠ Cannot fix');
+    document.getElementById('btnApply').disabled = true;
+  } else if (alreadyCorrect) {
+    ab.innerHTML = alert_('ok', '✔', '<strong>Already correct.</strong> COMPANY, BUSINESS_UNIT and REG_REGION are already sequenced before EFFDT_0. No changes needed.');
+    document.getElementById('infoStatus').innerHTML = badge('ok','✔ Already correct');
+    document.getElementById('btnApply').disabled = true;
+  } else {
+    ab.innerHTML = alert_('info', 'ℹ',
+      `<strong>Resequencing required — ${detectedCi}.</strong> `
+    + `COMPANY (${found['COMPANY']}) and BUSINESS_UNIT (${found['BUSINESS_UNIT']}) appear <em>after</em> EFFDT_0 (${found['EFFDT_0']}). `
+    + `When the CI sets fields in sequence order, EFFDT fires FieldChange before BUSINESS_UNIT is on the buffer — `
+    + `so SETID is derived from the operator default BU, not the employee's actual BU. `
+    + `DEPTID, JOBCODE and other SETID-validated fields then fail with error 15,11 / 91,34. `
+    + `<strong>Fix:</strong> move COMPANY + BUSINESS_UNIT before EFFDT_0. Only 5 sequence numbers change — everything else untouched.`
+    );
+    document.getElementById('infoStatus').innerHTML = badge('warn','⚠ Reorder needed');
+    document.getElementById('btnApply').disabled = false;
+  }
+
+  // Field table
+  const tbody = document.getElementById('fieldTableBody');
+  tbody.innerHTML = '';
+  fields.filter(f => ALL_FIELDS.has(f.name)).forEach(f => {
+    const tr = document.createElement('tr');
+    const needsMove = KEY_FIELDS.has(f.name)
+                   && found[f.name] !== TARGET.find(t => t.name === f.name)?.seq
+                   && ['COMPANY','BUSINESS_UNIT','REG_REGION'].includes(f.name);
+    if (needsMove) tr.classList.add('needs-move');
+
+    let b = '';
+    if (f.name === 'EFFDT_0')        b = badge('blue', 'Trigger field — fires FieldChange');
+    else if (f.name === 'EFFSEQ')    b = badge('blue', 'Sequence key');
+    else if (needsMove)              b = badge('warn', 'Needs to move BEFORE EFFDT_0');
+    else if (KEY_FIELDS.has(f.name)) b = badge('ok',   'Already before EFFDT_0');
+    else                             b = badge('amber', 'Validated using SETID — fixed automatically by reorder above');
+
+    tr.innerHTML = `<td class="mono">${f.seq}</td><td class="mono">${f.name}</td><td>${b}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  // Change log
+  let log = '';
+  TARGET.forEach(t => {
+    const cur = found[t.name] || '?';
+    const changed = cur !== t.seq;
+    log += `<div>`
+      + `<span style="color:var(--navy);font-weight:700;">${t.name.padEnd(18,' ')}</span>  `
+      + `<span style="color:var(--red);">${String(cur).padStart(3)}</span>`
+      + `<span style="color:var(--green);font-weight:700;"> → </span>`
+      + `<span style="color:var(--green);">${String(t.seq).padStart(3)}</span>`
+      + `  <em style="color:var(--mid);font-family:Arial;font-size:11px;">${changed ? (cur > t.seq ? '⬆ moved earlier' : '⬇ moved later') : 'no change'}</em>`
+      + `</div>`;
+  });
+  log += `<div style="margin-top:8px;border-top:1px solid #CCC;padding-top:8px;color:var(--mid);font-family:Arial;font-size:11px;">All other fields and content in the file are unchanged.</div>`;
+  document.getElementById('changeLog').innerHTML = log;
+
+  // Compact dropzone to a slim bar (innerHTML swap is safe — fileInput is outside this element)
+  dz.classList.add('loaded');
+  dz.innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;justify-content:center;">
+      <span style="font-size:20px;">✅</span>
+      <div>
+        <strong style="font-size:13px;color:var(--green);">${xmlFileName}</strong>
+        <span style="color:var(--mid);font-size:12px;margin-left:8px;">CI: ${detectedCi}</span>
+        <a href="#" onclick="resetTool();return false;" style="margin-left:12px;font-size:11px;color:var(--blue);">Load different file</a>
+      </div>
+    </div>`;
+
+  // Show project label in header
+  document.getElementById('headerMeta').style.display = 'block';
+  updateHeader();
+  document.getElementById('analysis').style.display = 'block';
+}
+
+// ── Apply & download ───────────────────────────────────────────────────────
+function setSeq(xml, fieldName, newSeq) {
+  const lines = xml.split('\n');
+  let found = false;
+  for (let i = 0; i < lines.length; i++) {
+    if (!lines[i].includes(`<szBcItemName>${fieldName}</szBcItemName>`)) continue;
+    // check this block has szRecName = JOB
+    let hasJOB = false;
+    for (let j = i + 1; j < Math.min(i + 20, lines.length); j++) {
+      if (lines[j].includes('<szBcItemName>')) break;
+      if (lines[j].includes('<szRecName>JOB</szRecName>')) { hasJOB = true; break; }
+    }
+    if (!hasJOB || found) continue;
+    for (let j = i + 1; j < Math.min(i + 20, lines.length); j++) {
+      const m = lines[j].match(/<nSeq>(\d+)<\/nSeq>/);
+      if (m) {
+        lines[j] = lines[j].replace(`<nSeq>${m[1]}</nSeq>`, `<nSeq>${newSeq}</nSeq>`);
+        found = true;
+        break;
+      }
+    }
+  }
+  return lines.join('\n');
+}
+
+function applyAndDownload() {
+  let xml = xmlContent;
+  // Shift EFFDT/EFFSEQ to temp values to avoid collision during reorder
+  xml = setSeq(xml, 'EFFDT_0',       500);
+  xml = setSeq(xml, 'EFFSEQ',        501);
+  xml = setSeq(xml, 'COMPANY',       160);
+  xml = setSeq(xml, 'BUSINESS_UNIT', 161);
+  xml = setSeq(xml, 'REG_REGION',    162);
+  xml = setSeq(xml, 'EFFDT_0',       163);
+  xml = setSeq(xml, 'EFFSEQ',        164);
+
+  const proj = (document.getElementById('projectLabel').value.trim() || '')
+               .replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_').replace(/^_|_$/, '');
+  const suffix = proj ? `_${proj}_RESEQUENCED` : '_RESEQUENCED';
+  const outName = xmlFileName.replace(/\.xml$/i, `${suffix}.XML`);
+
+  const blob = new Blob([xml], { type: 'application/xml' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = outName; a.click();
+  URL.revokeObjectURL(url);
+
+  document.getElementById('alertBox').innerHTML = alert_('ok', '✔',
+    `<strong>Downloaded: ${outName}</strong><br>`
+  + `Import via App Designer: <em>Tools → Copy Project → From File</em>. `
+  + `Then update your CI Upload CSV column order to match: COMPANY, BUSINESS_UNIT, REG_REGION, EFFDT_0, EFFSEQ, DEPTID…`
+  );
+}
+
+// ── Reset ──────────────────────────────────────────────────────────────────
+function resetTool() {
+  xmlContent = ''; xmlFileName = ''; detectedCi = '';
+  document.getElementById('fileInput').value = '';
+  document.getElementById('analysis').style.display = 'none';
+  document.getElementById('headerMeta').style.display = 'none';
+  document.getElementById('headerSub').textContent = 'PeopleSoft HCM \u00a0|\u00a0 Drop a CI project XML file to begin';
+  document.getElementById('projectLabel').value = '';
+  dz.classList.remove('loaded', 'drag');
+  dz.innerHTML = `
+    <div class="dz-icon">📂</div>
+    <h2>Drop CI Project XML here or click to browse</h2>
+    <p>Only 5 <strong>nSeq</strong> values change — COMPANY, BUSINESS_UNIT, REG_REGION, EFFDT_0, EFFSEQ.<br>Everything else in the file is untouched.</p>`;
+}
+
+// ── Header subtitle ────────────────────────────────────────────────────────
+function updateHeader() {
+  const proj = (document.getElementById('projectLabel').value || '').trim();
+  let sub = 'PeopleSoft HCM';
+  if (detectedCi) sub += ' \u2014 ' + detectedCi;
+  if (proj)       sub += ' \u00a0|\u00a0 ' + proj;
+  document.getElementById('headerSub').textContent = sub;
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function alert_(type, icon, msg) {
+  return `<div class="alert alert-${type}"><span class="alert-icon">${icon}</span><div>${msg}</div></div>`;
+}
+function badge(type, text) {
+  return `<span class="badge badge-${type}">${text}</span>`;
+}
+</script>
+</body>
+</html>
