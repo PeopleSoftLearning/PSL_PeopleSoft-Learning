@@ -112,7 +112,7 @@ tr.needs-move td { background: var(--ltamb); }
   </div>
   <div id="headerMeta">
     <label for="projectLabel">Project / Client</label>
-    <input id="projectLabel" type="text" placeholder="e.g. Onboarding, HR92U053 Phase 2…" oninput="updateHeader()">
+    <input id="projectLabel" type="text" placeholder="e.g. AAFC Onboarding, RVH Phase 2…" oninput="updateHeader()">
   </div>
 </header>
 
@@ -198,14 +198,10 @@ let xmlContent = '';
 let xmlFileName = '';
 let detectedCi  = '';
 
-const TARGET = [
-  { name: 'COMPANY',       seq: 160 },
-  { name: 'BUSINESS_UNIT', seq: 161 },
-  { name: 'REG_REGION',    seq: 162 },
-  { name: 'EFFDT_0',       seq: 163 },
-  { name: 'EFFSEQ',        seq: 164 },
-];
-const KEY_FIELDS     = new Set(TARGET.map(t => t.name));
+// Target field names in the order they should appear after JOB collection
+const TARGET_NAMES = ['COMPANY','BUSINESS_UNIT','REG_REGION','EFFDT_0','EFFSEQ'];
+const KEY_FIELDS = new Set(TARGET_NAMES);
+// KEY_FIELDS defined above
 const CONTEXT_FIELDS = new Set(['DEPTID','JOBCODE','LOCATION','SAL_ADMIN_PLAN','EMPL_CLASS']);
 const ALL_FIELDS     = new Set([...KEY_FIELDS, ...CONTEXT_FIELDS]);
 
@@ -253,7 +249,8 @@ function parseJobFields(xml) {
       if (rm && rec === null) rec = rm[1];
       if (seq !== null && rec !== null) break;
     }
-    if (rec === 'JOB' && seq !== null) out.push({ name: nm[1], seq });
+    // Include JOB record fields AND the JOB collection node itself
+    if ((rec === 'JOB') && seq !== null) out.push({ name: nm[1], seq, rec });
   }
   return out.sort((a, b) => a.seq - b.seq);
 }
@@ -264,6 +261,26 @@ function getCiName(xml) {
 }
 
 // ── Analyze ────────────────────────────────────────────────────────────────
+function computeTargetSeqs(fields) {
+  // Find JOB collection node
+  const jobCollection = fields.find(f => f.name === 'JOB' && f.rec === 'JOB');
+  if (!jobCollection) return null;
+  const jobSeq = jobCollection.seq;
+
+  // All occupied seqs excluding our 5 target fields
+  const occupied = new Set(fields.filter(f => !KEY_FIELDS.has(f.name)).map(f => f.seq));
+
+  // Find 5 consecutive free slots immediately after JOB collection
+  const slots = [];
+  let candidate = jobSeq + 1;
+  while (slots.length < 5) {
+    if (!occupied.has(candidate)) slots.push(candidate);
+    candidate++;
+  }
+
+  return TARGET_NAMES.map((name, i) => ({ name, seq: slots[i] }));
+}
+
 function analyze() {
   const fields = parseJobFields(xmlContent);
   detectedCi   = getCiName(xmlContent);
@@ -271,8 +288,11 @@ function analyze() {
   const found = {};
   fields.forEach(f => { if (KEY_FIELDS.has(f.name)) found[f.name] = f.seq; });
 
-  const missing        = TARGET.filter(t => !(t.name in found)).map(t => t.name);
-  const alreadyCorrect = TARGET.every(t => found[t.name] === t.seq);
+  // Compute correct target sequences for THIS CI dynamically
+  const TARGET = computeTargetSeqs(fields);
+
+  const missing        = TARGET_NAMES.filter(n => !(n in found));
+  const alreadyCorrect = TARGET && TARGET.every(t => found[t.name] === t.seq);
   const needsReorder   = (found['COMPANY'] || 999) >= (found['EFFDT_0'] || 0)
                       || (found['BUSINESS_UNIT'] || 999) >= (found['EFFDT_0'] || 0);
 
@@ -309,7 +329,7 @@ function analyze() {
   fields.filter(f => ALL_FIELDS.has(f.name)).forEach(f => {
     const tr = document.createElement('tr');
     const needsMove = KEY_FIELDS.has(f.name)
-                   && found[f.name] !== TARGET.find(t => t.name === f.name)?.seq
+                   && found[f.name] !== (TARGET ? TARGET.find(t => t.name === f.name)?.seq : null)
                    && ['COMPANY','BUSINESS_UNIT','REG_REGION'].includes(f.name);
     if (needsMove) tr.classList.add('needs-move');
 
@@ -326,7 +346,7 @@ function analyze() {
 
   // Change log
   let log = '';
-  TARGET.forEach(t => {
+  (TARGET || []).forEach(t => {
     const cur = found[t.name] || '?';
     const changed = cur !== t.seq;
     log += `<div>`
@@ -385,14 +405,19 @@ function setSeq(xml, fieldName, newSeq) {
 
 function applyAndDownload() {
   let xml = xmlContent;
-  // Shift EFFDT/EFFSEQ to temp values to avoid collision during reorder
-  xml = setSeq(xml, 'EFFDT_0',       500);
-  xml = setSeq(xml, 'EFFSEQ',        501);
-  xml = setSeq(xml, 'COMPANY',       160);
-  xml = setSeq(xml, 'BUSINESS_UNIT', 161);
-  xml = setSeq(xml, 'REG_REGION',    162);
-  xml = setSeq(xml, 'EFFDT_0',       163);
-  xml = setSeq(xml, 'EFFSEQ',        164);
+  const fields = parseJobFields(xml);
+  const TARGET = computeTargetSeqs(fields);
+  if (!TARGET) { alert('Could not compute target sequences — JOB collection not found.'); return; }
+
+  // Shift EFFDT/EFFSEQ to temp values first to avoid mid-swap collisions
+  xml = setSeq(xml, 'EFFDT_0', 9997);
+  xml = setSeq(xml, 'EFFSEQ',  9998);
+  // Shift COMPANY/BU/REG_REGION to temp values too
+  xml = setSeq(xml, 'COMPANY',       9993);
+  xml = setSeq(xml, 'BUSINESS_UNIT', 9994);
+  xml = setSeq(xml, 'REG_REGION',    9995);
+  // Now apply final target sequences
+  TARGET.forEach(t => { xml = setSeq(xml, t.name, t.seq); });
 
   const proj = (document.getElementById('projectLabel').value.trim() || '')
                .replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_').replace(/^_|_$/, '');
