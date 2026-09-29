@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CI XML Field Resequencer — PeopleSoft</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --navy: #1F3864; --blue: #2E75B6; --ltblue: #D6E4F0;
+  --green: #1E6B3A; --ltgrn: #E2EFDA;
+  --red: #7B0000; --ltred: #FCE4D6;
+  --amber: #7F6000; --ltamb: #FFF2CC;
+  --grey: #F5F5F5; --mid: #595959; --white: #fff;
+  --mono: 'Courier New', monospace;
+}
+body { font-family: Arial, sans-serif; font-size: 14px; background: #ECEFF4; color: #1a1a1a; min-height: 100vh; }
+
+/* HEADER */
+header { background: var(--navy); padding: 12px 24px; display: flex; align-items: center; gap: 14px; }
+.logo { width: 32px; height: 32px; background: var(--blue); border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: white; font-weight: bold; flex-shrink: 0; }
+.hdr-main { flex: 1; }
+.hdr-main h1 { color: white; font-size: 16px; font-weight: 700; }
+#headerSub { color: #B8CCE4; font-size: 12px; margin-top: 2px; }
+#headerMeta { display: none; text-align: right; }
+#headerMeta label { color: #B8CCE4; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; display: block; margin-bottom: 4px; }
+#projectLabel {
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25);
+  border-radius: 4px; color: white; font-size: 12px; padding: 4px 10px;
+  width: 220px; outline: none; font-family: Arial;
+}
+#projectLabel:focus { background: rgba(255,255,255,.2); }
+#projectLabel::placeholder { color: rgba(255,255,255,.4); }
+
+/* LAYOUT */
+.wrap { max-width: 920px; margin: 14px auto; padding: 0 18px; }
+
+/* STEPS */
+.steps { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.step { background: white; border-radius: 6px; padding: 9px 12px; border-left: 3px solid var(--blue); box-shadow: 0 1px 3px rgba(0,0,0,.07); display: flex; gap: 9px; align-items: flex-start; }
+.step-num { background: var(--blue); color: white; font-size: 10px; font-weight: 700; border-radius: 3px; padding: 2px 6px; flex-shrink: 0; margin-top: 1px; }
+.step-title { font-weight: 700; font-size: 12px; margin-bottom: 2px; }
+.step-desc { font-size: 11px; color: var(--mid); line-height: 1.45; }
+
+/* DROP ZONE */
+#dropzone {
+  background: white; border: 2px dashed #B0C4DE; border-radius: 8px;
+  padding: 26px 24px; text-align: center; cursor: pointer;
+  transition: border-color .2s, background .2s, padding .2s;
+  margin-bottom: 14px; user-select: none;
+}
+#dropzone:hover, #dropzone.drag { border-color: var(--blue); background: var(--ltblue); }
+#dropzone.loaded { border-color: var(--green); border-style: solid; background: var(--ltgrn); padding: 11px 20px; cursor: default; }
+.dz-icon { font-size: 34px; margin-bottom: 6px; }
+#dropzone h2 { font-size: 14px; font-weight: 700; color: var(--navy); }
+#dropzone p { font-size: 12px; color: var(--mid); margin-top: 3px; line-height: 1.5; }
+
+/* PANEL */
+.panel { background: white; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,.07); margin-bottom: 12px; overflow: hidden; }
+.panel-hdr { background: var(--navy); color: white; padding: 8px 14px; font-weight: 700; font-size: 12px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none; }
+.panel-hdr:hover { background: #24406f; }
+.panel-chevron { font-size: 10px; transition: transform .15s; flex-shrink: 0; }
+.panel.collapsed .panel-chevron { transform: rotate(-90deg); }
+.panel.collapsed .panel-body { display: none; }
+.panel-body { padding: 12px 14px; }
+
+/* ALERT */
+.alert { border-radius: 5px; padding: 9px 12px; margin-bottom: 10px; font-size: 12px; line-height: 1.55; display: flex; gap: 9px; align-items: flex-start; }
+.alert-icon { font-size: 13px; flex-shrink: 0; margin-top: 1px; }
+.alert-info  { background: var(--ltblue); border-left: 3px solid var(--blue);  color: var(--navy); }
+.alert-ok    { background: var(--ltgrn);  border-left: 3px solid var(--green); color: var(--green); }
+.alert-warn  { background: var(--ltred);  border-left: 3px solid var(--red);   color: var(--red); }
+.alert-amber { background: var(--ltamb);  border-left: 3px solid var(--amber); color: var(--amber); }
+
+/* INFO ROW */
+.info-row { display: flex; gap: 24px; margin-bottom: 10px; flex-wrap: wrap; }
+.info-label { font-size: 10px; color: var(--mid); text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+.info-val { font-size: 13px; font-weight: 700; color: var(--navy); font-family: var(--mono); margin-top: 2px; }
+
+/* TABLE */
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { background: var(--grey); text-align: left; padding: 7px 10px; font-weight: 700; color: var(--navy); border-bottom: 2px solid #D0D8E4; position: sticky; top: 0; }
+td { padding: 6px 10px; border-bottom: 1px solid #EEE; }
+tr:last-child td { border-bottom: none; }
+tr.needs-move td { background: var(--ltamb); }
+.mono { font-family: var(--mono); }
+
+/* BADGE */
+.badge { display: inline-block; padding: 2px 7px; border-radius: 20px; font-size: 11px; font-weight: 700; }
+.badge-warn  { background: var(--ltred);  color: var(--red); }
+.badge-ok    { background: var(--ltgrn);  color: var(--green); }
+.badge-blue  { background: var(--ltblue); color: var(--blue); }
+.badge-amber { background: var(--ltamb);  color: var(--amber); }
+
+/* CHANGE LOG */
+.change-log { background: var(--grey); border-radius: 5px; padding: 10px 14px; font-family: var(--mono); font-size: 12px; line-height: 1.9; }
+.change-log:empty::before { content: 'No changes yet — check a group below, or add a custom one.'; font-family: Arial; color: var(--mid); }
+
+/* BUTTONS */
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: 5px; border: none; font-size: 13px; font-weight: 700; cursor: pointer; transition: opacity .15s; }
+.btn:hover { opacity: .87; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn-green { background: var(--green); color: white; }
+.btn-grey  { background: #DDE3ED; color: #333; }
+.btn-blue  { background: var(--blue); color: white; }
+.btn-sm { padding: 5px 10px; font-size: 11px; border-radius: 4px; }
+.actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+
+#analysis { display: none; }
+
+/* REFERENCE LIST */
+#refFilter { width: 100%; padding: 7px 10px; border: 1px solid #CCD5E3; border-radius: 4px; font-size: 12px; margin-bottom: 8px; font-family: Arial; }
+#refTableWrap { max-height: 220px; overflow-y: auto; border: 1px solid #EEE; border-radius: 4px; }
+
+/* GROUPS */
+.group-card { border: 1px solid #D8DEE9; border-radius: 6px; padding: 12px; margin-bottom: 12px; background: #FAFBFD; }
+.group-card.disabled { opacity: .55; }
+.group-card:last-child { margin-bottom: 0; }
+.group-hdr { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+.group-hdr input[type=checkbox] { width: 16px; height: 16px; flex-shrink: 0; cursor: pointer; }
+.group-label {
+  font-size: 13px; font-weight: 700; color: var(--navy); border: 1px solid transparent;
+  border-radius: 4px; padding: 3px 6px; flex: 1; font-family: Arial; background: transparent;
+}
+.group-label:hover, .group-label:focus { border-color: #CCD5E3; background: white; outline: none; }
+.group-remove { background: none; border: none; color: var(--red); font-size: 11px; cursor: pointer; padding: 3px 6px; }
+.group-remove:hover { text-decoration: underline; }
+.group-addfield { display: flex; gap: 6px; margin-bottom: 9px; }
+.group-addfield input {
+  flex: 1; padding: 6px 9px; border: 1px solid #CCD5E3; border-radius: 4px; font-size: 12px; font-family: var(--mono);
+}
+.moving-list { margin-bottom: 9px; }
+.moving-list:empty::before {
+  content: 'No fields yet — type a field name above and click Add.';
+  display: block; font-size: 11px; color: var(--mid); font-style: italic; padding: 6px 2px;
+}
+.moving-row {
+  display: flex; align-items: center; gap: 8px; background: white; border: 1px solid #E2E8F2;
+  border-radius: 4px; padding: 6px 8px; margin-bottom: 5px;
+}
+.moving-row .pos-num { font-family: var(--mono); font-size: 11px; color: var(--mid); width: 16px; text-align: center; flex-shrink: 0; }
+.moving-row .fname { font-family: var(--mono); font-size: 12px; font-weight: 700; flex: 1; }
+.moving-row .fseq { font-family: var(--mono); font-size: 11px; color: var(--mid); }
+.row-btn { background: none; border: 1px solid #DDE3ED; border-radius: 3px; width: 22px; height: 22px; font-size: 11px; cursor: pointer; color: var(--mid); }
+.row-btn:hover:not(:disabled) { background: var(--grey); }
+.row-btn:disabled { opacity: .3; cursor: not-allowed; }
+.row-btn.remove { color: var(--red); border-color: #F0C5C5; }
+.anchor-row { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; font-size: 12px; }
+.anchor-row label { color: var(--mid); flex-shrink: 0; }
+.anchor-row select { flex: 1; padding: 6px 9px; border: 1px solid #CCD5E3; border-radius: 4px; font-size: 12px; font-family: var(--mono); }
+.anchor-auto-tag { font-size: 10px; color: var(--blue); font-weight: 700; }
+.group-changelog { background: var(--grey); border-radius: 4px; padding: 8px 10px; font-family: var(--mono); font-size: 11px; line-height: 1.8; }
+.group-changelog:empty::before { content: 'Check this group\'s box to include it.'; font-family: Arial; color: var(--mid); font-size: 11px; }
+
+#addGroupBtn { width: 100%; }
+#noGroupsMsg { font-size: 12px; color: var(--mid); font-style: italic; padding: 6px 2px 12px; }
+
+/* PRINT SUMMARY */
+#printSummary { display: none; }
+.ps-title { font-size: 18px; font-weight: 700; color: var(--navy); margin-bottom: 2px; }
+.ps-meta { font-size: 12px; color: var(--mid); margin-bottom: 14px; }
+.ps-meta strong { color: #1a1a1a; }
+.ps-section-title { font-size: 13px; font-weight: 700; color: var(--navy); margin: 16px 0 6px; border-bottom: 1px solid #CCD5E3; padding-bottom: 3px; }
+.ps-group { margin-bottom: 8px; font-size: 12px; }
+.ps-group .ps-group-name { font-weight: 700; }
+.ps-group .ps-group-detail { color: var(--mid); font-size: 11px; }
+.ps-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 4px; }
+.ps-table th { text-align: left; padding: 5px 8px; background: var(--grey); border-bottom: 1px solid #CCD5E3; }
+.ps-table td { padding: 5px 8px; border-bottom: 1px solid #EEE; font-family: var(--mono); }
+.ps-footnote { font-size: 11px; color: var(--mid); margin-top: 10px; }
+
+@media print {
+  header, .steps, #dropzone, #analysis, #pageFooter { display: none !important; }
+  body { background: white; }
+  .wrap { max-width: none; margin: 0; padding: 0; }
+  #printSummary { display: block !important; }
+  @page { margin: 18mm 16mm; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">CI</div>
+  <div class="hdr-main">
+    <h1>CI XML Field Resequencer</h1>
+    <div id="headerSub">PeopleSoft HCM &nbsp;|&nbsp; Drop a CI project XML file to begin &nbsp;<span style="background:#2E75B6;color:white;font-size:10px;padding:2px 7px;border-radius:10px;font-weight:700;vertical-align:middle;">v2.2</span></div>
+  </div>
+  <div id="headerMeta">
+    <label for="projectLabel">Project / Client</label>
+    <input id="projectLabel" type="text" placeholder="e.g. AAFC Onboarding, RVH Phase 2…" oninput="updateHeader()">
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- STEPS -->
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div><div class="step-title">Drop your XML file</div>
+      <div class="step-desc">Drag the exported CI project XML below, or click to browse. CI name and every JOB-scroll field are detected automatically.</div></div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div><div class="step-title">Check the fixes you want</div>
+      <div class="step-desc">Known fixes appear as named, checkable groups. Tick the ones that apply, reorder with the ▲▼ arrows if needed, or add a custom group.</div></div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div><div class="step-title">Download &amp; import</div>
+      <div class="step-desc">Apply &amp; Download the fixed XML, then import via App Designer: <em>Tools → Copy Project → From File</em>.</div></div>
+    </div>
+  </div>
+
+  <!-- FILE INPUT lives here — OUTSIDE the dropzone so innerHTML swaps never destroy it -->
+  <input type="file" id="fileInput" accept=".xml,.XML" style="display:none" onchange="handleFile(this.files[0])">
+
+  <!-- DROP ZONE -->
+  <div id="dropzone">
+    <div class="dz-icon">📂</div>
+    <h2>Drop CI Project XML here or click to browse</h2>
+    <p>Only the fields in a checked group change sequence — everything else in the file is untouched.</p>
+  </div>
+
+  <!-- ANALYSIS -->
+  <div id="analysis">
+
+    <div class="panel" id="panel-summary">
+      <div class="panel-hdr" onclick="togglePanel('panel-summary')"><span>📋 File Summary</span><span class="panel-chevron">▾</span></div>
+      <div class="panel-body">
+        <div class="info-row">
+          <div><div class="info-label">File</div><div class="info-val" id="infoFile">—</div></div>
+          <div><div class="info-label">CI Name</div><div class="info-val" id="infoCi">—</div></div>
+          <div><div class="info-label">JOB-scroll fields</div><div class="info-val" id="infoCount">—</div></div>
+          <div><div class="info-label">Status</div><div class="info-val" id="infoStatus">—</div></div>
+        </div>
+        <div id="alertBox"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-reference">
+      <div class="panel-hdr" onclick="togglePanel('panel-reference')"><span>🔍 Reference — current JOB scroll order</span><span class="panel-chevron">▾</span></div>
+      <div class="panel-body">
+        <input id="refFilter" type="text" placeholder="Filter fields by name…" oninput="renderReference()" onclick="event.stopPropagation()">
+        <div id="refTableWrap">
+          <table>
+            <thead><tr><th>Seq</th><th>Field</th><th></th></tr></thead>
+            <tbody id="refTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-groups">
+      <div class="panel-hdr" onclick="togglePanel('panel-groups')"><span>🛠 Reorder groups</span><span class="panel-chevron">▾</span></div>
+      <div class="panel-body">
+        <p style="font-size:11px;color:var(--mid);margin-bottom:10px;">
+          Known fixes for fields found in this file are listed below, ready to check. Each group moves its fields to sit immediately after the chosen anchor field, in the order shown, using free sequence numbers — fields not in a <em>checked</em> group are never touched.
+        </p>
+        <div id="groupsContainer"></div>
+        <div id="noGroupsMsg" style="display:none;">No known fixes matched this file's fields. Add a custom group below to build your own.</div>
+        <button class="btn btn-blue btn-sm" id="addGroupBtn" onclick="addCustomGroup()">+ Add custom group</button>
+      </div>
+    </div>
+
+    <div class="panel" id="panel-changes">
+      <div class="panel-hdr" onclick="togglePanel('panel-changes')"><span>✅ Combined proposed changes</span><span class="panel-chevron">▾</span></div>
+      <div class="panel-body">
+        <div class="change-log" id="changeLog"></div>
+        <div class="actions">
+          <button class="btn btn-green" id="btnApply" onclick="applyAndDownload()" disabled>⬇ Apply &amp; Download Fixed XML</button>
+          <button class="btn btn-blue" id="btnPrint" onclick="printSummary()" disabled>🖨 Print / Save PDF summary</button>
+          <button class="btn btn-grey" onclick="resetTool()">↺ Start over</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /analysis -->
+
+  <!-- PRINT-ONLY SUMMARY — built fresh from lastApplied (or live preview) right before printing -->
+  <div id="printSummary"></div>
+
+  <div id="pageFooter" style="text-align:center;padding:14px 0 8px;font-size:11px;color:#999;border-top:1px solid #DDE3ED;margin-top:8px;">
+    <span style="background:#2E75B6;color:white;font-size:10px;padding:2px 8px;border-radius:10px;font-weight:700;margin-right:8px;">v2.2</span>
+    PSL &ndash; PeopleSoft Learning &nbsp;|&nbsp; Lena Coutinho, HCCI &nbsp;|&nbsp; September 2026
+    &nbsp;|&nbsp; General-purpose: check the fixes you want, or build your own — no hardcoded rules
+  </div>
+
+</div><!-- /wrap -->
+
+<script>
+'use strict';
+
+// ── State ──────────────────────────────────────────────────────────────────
+let xmlContent = '';
+let xmlFileName = '';
+let detectedCi  = '';
+let allFields   = [];  // [{name, seq, rec}] sorted by seq — includes the scroll's own collection-node row
+let groups      = [];  // [{id, label, movingList: [names...], anchorName, anchorAuto, enabled, custom}]
+let groupSeq    = 0;
+let lastApplied = null; // snapshot captured at the moment of the last successful download — see applyAndDownload()
+
+const TOP_ANCHOR = '__TOP__';
+
+// A row where the item name equals its record name is the scroll's own
+// collection node (e.g. "JOB"), not a real data field — App Designer shows
+// it as the parent tree node, not a listed field. Filtered out of every
+// user-facing list, but still counted in the sequence-number math below.
+function isRealField(f) { return f.name !== f.rec; }
+function realFields() { return allFields.filter(isRealField); }
+function collectionNode() { return allFields.find(f => !isRealField(f)); }
+
+const PRESETS = {
+  compbu: {
+    label: 'COMPANY / BUSINESS_UNIT / REG_REGION before EFFDT_0',
+    names: ['COMPANY', 'BUSINESS_UNIT', 'REG_REGION', 'EFFDT_0', 'EFFSEQ'],
+    anchor: TOP_ANCHOR,
+    anchorAuto: false,
+  },
+  posOverride: {
+    label: 'POSITION_OVERRIDE before POSITION_NBR',
+    names: ['POSITION_OVERRIDE', 'POSITION_NBR'],
+    anchor: null, // auto-detected
+    anchorAuto: true,
+  },
+};
+
+// ── Wire up the dropzone (done once, never torn down) ──────────────────────
+const dz = document.getElementById('dropzone');
+
+dz.addEventListener('click', () => document.getElementById('fileInput').click());
+dz.addEventListener('dragover', e => { e.preventDefault(); if (!dz.classList.contains('loaded')) dz.classList.add('drag'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+dz.addEventListener('drop', e => {
+  e.preventDefault();
+  dz.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+
+// ── File handling ──────────────────────────────────────────────────────────
+function handleFile(file) {
+  if (!file) return;
+  xmlFileName = file.name;
+  const reader = new FileReader();
+  reader.onload = e => { xmlContent = e.target.result; analyze(); };
+  reader.readAsText(file);
+}
+
+// ── Parse ──────────────────────────────────────────────────────────────────
+function parseJobFields(xml) {
+  const lines = xml.split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const nm = lines[i].match(/<szBcItemName>(.*?)<\/szBcItemName>/);
+    if (!nm) continue;
+    let seq = null, rec = null;
+    for (let j = i + 1; j < Math.min(i + 20, lines.length); j++) {
+      const sm = lines[j].match(/<nSeq>(\d+)<\/nSeq>/);
+      const rm = lines[j].match(/<szRecName>(.*?)<\/szRecName>/);
+      if (sm && seq === null) seq = parseInt(sm[1]);
+      if (rm && rec === null) rec = rm[1];
+      if (seq !== null && rec !== null) break;
+    }
+    if ((rec === 'JOB') && seq !== null) out.push({ name: nm[1], seq, rec });
+  }
+  return out.sort((a, b) => a.seq - b.seq);
+}
+
+function getCiName(xml) {
+  const m = xml.match(/<szBcName>(.*?)<\/szBcName>/);
+  return m ? m[1] : 'Unknown';
+}
+
+// ── Core generic reorder engine ─────────────────────────────────────────────
+// Move `movingNames` (in this order) to sit immediately after `anchorName`,
+// using free (unoccupied) sequence numbers. No other field's seq is touched.
+// anchorName may be TOP_ANCHOR, meaning "right after the scroll's own
+// collection node" (or, failing that, before every field).
+function resolveAnchorSeq(fieldsNow, anchorName) {
+  if (anchorName === TOP_ANCHOR) {
+    const node = fieldsNow.find(f => !isRealField(f));
+    if (node) return node.seq;
+    return Math.min(...fieldsNow.map(f => f.seq)) - 1;
+  }
+  const f = fieldsNow.find(x => x.name === anchorName);
+  return f ? f.seq : null;
+}
+
+function computeInsertSeqs(fieldsNow, movingNames, anchorName) {
+  const moving = new Set(movingNames);
+  const anchorSeq = resolveAnchorSeq(fieldsNow, anchorName);
+  if (anchorSeq === null || anchorSeq === undefined) return null;
+  const occupied = new Set(fieldsNow.filter(f => !moving.has(f.name)).map(f => f.seq));
+  const slots = [];
+  let candidate = anchorSeq + 1;
+  while (slots.length < movingNames.length) {
+    if (!occupied.has(candidate)) slots.push(candidate);
+    candidate++;
+  }
+  return movingNames.map((name, i) => ({ name, seq: slots[i] }));
+}
+
+// Suggest an anchor: the highest-seq REAL field not in the moving set that
+// still sits before the earliest of the moving fields' current positions.
+// Falls back to TOP_ANCHOR if the moving block already starts at the top.
+function autoAnchor(fieldsNow, movingNames) {
+  const moving = new Set(movingNames);
+  const movingFields = fieldsNow.filter(f => moving.has(f.name));
+  if (!movingFields.length) return null;
+  const minSeq = Math.min(...movingFields.map(f => f.seq));
+  const candidates = fieldsNow.filter(f => isRealField(f) && !moving.has(f.name) && f.seq < minSeq);
+  if (!candidates.length) return TOP_ANCHOR;
+  return candidates.reduce((a, b) => (a.seq > b.seq ? a : b)).name;
+}
+
+// Simulate every enabled group in order over an in-memory seq map, so groups
+// never collide with each other's results. Returns the final map plus each
+// group's individually-computed target (used both for the live preview and,
+// at download time, for the actual text edits).
+function simulateGroups(baseFields, groupsList) {
+  const seqMap = new Map(baseFields.map(f => [f.name, f.seq]));
+  const originalMap = new Map(seqMap);
+  const perGroup = [];
+  for (const g of groupsList) {
+    if (!g.enabled || !g.movingList.length || !g.anchorName) { perGroup.push(null); continue; }
+    const fieldsNow = baseFields.map(f => ({ name: f.name, seq: seqMap.get(f.name), rec: f.rec }));
+    const target = computeInsertSeqs(fieldsNow, g.movingList, g.anchorName);
+    if (target) target.forEach(t => seqMap.set(t.name, t.seq));
+    perGroup.push(target);
+  }
+  return { seqMap, originalMap, perGroup };
+}
+
+// ── Analyze (on file load) ──────────────────────────────────────────────────
+function analyze() {
+  allFields  = parseJobFields(xmlContent);
+  detectedCi = getCiName(xmlContent);
+  groups = [];
+  groupSeq = 0;
+
+  const real = realFields();
+
+  document.getElementById('infoFile').textContent  = xmlFileName;
+  document.getElementById('infoCi').textContent     = detectedCi;
+  document.getElementById('infoCount').textContent  = real.length;
+
+  if (!real.length) {
+    document.getElementById('alertBox').innerHTML = alert_('warn', '⚠',
+      '<strong>No JOB-record fields found.</strong> This may be the wrong file, or a CI that doesn’t use a JOB scroll.');
+    document.getElementById('infoStatus').innerHTML = badge('warn', '⚠ Nothing to reorder');
+  } else {
+    document.getElementById('alertBox').innerHTML = alert_('info', 'ℹ',
+      `Loaded <strong>${real.length}</strong> JOB-scroll fields from <strong>${detectedCi}</strong>. Check a known fix below, or add a custom group.`);
+    document.getElementById('infoStatus').innerHTML = badge('ok', '✔ Ready');
+  }
+
+  // Auto-build a named group for every preset whose fields all exist in this file
+  Object.entries(PRESETS).forEach(([key, preset]) => {
+    if (preset.names.every(n => real.some(f => f.name === n))) {
+      groupSeq++;
+      groups.push({
+        id: 'g' + groupSeq,
+        label: preset.label,
+        movingList: preset.names.slice(),
+        anchorName: preset.anchor,
+        anchorAuto: preset.anchorAuto,
+        enabled: false,
+        custom: false,
+      });
+    }
+  });
+
+  renderReference();
+  refreshFieldDatalist();
+  renderGroups();
+  recomputeAll();
+
+  dz.classList.add('loaded');
+  dz.innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;justify-content:center;">
+      <span style="font-size:20px;">✅</span>
+      <div>
+        <strong style="font-size:13px;color:var(--green);">${xmlFileName}</strong>
+        <span style="color:var(--mid);font-size:12px;margin-left:8px;">CI: ${detectedCi}</span>
+        <a href="#" onclick="resetTool();return false;" style="margin-left:12px;font-size:11px;color:var(--blue);">Load different file</a>
+      </div>
+    </div>`;
+
+  document.getElementById('headerMeta').style.display = 'block';
+  updateHeader();
+  document.getElementById('analysis').style.display = 'block';
+}
+
+// ── Collapsible panels ───────────────────────────────────────────────────────
+function togglePanel(panelId) {
+  document.getElementById(panelId).classList.toggle('collapsed');
+}
+
+// ── Reference panel ──────────────────────────────────────────────────────────
+function renderReference() {
+  const filter = (document.getElementById('refFilter').value || '').trim().toUpperCase();
+  const tbody = document.getElementById('refTableBody');
+  tbody.innerHTML = '';
+  realFields().filter(f => !filter || f.name.toUpperCase().includes(filter)).forEach(f => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="mono">${f.seq}</td><td class="mono">${f.name}</td>
+      <td><button class="row-btn btn-sm" style="width:auto;padding:3px 8px;" onclick="quickAddToFirstCustomGroup('${f.name}')">+ add</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function quickAddToFirstCustomGroup(name) {
+  let g = groups.find(x => x.custom);
+  if (!g) g = addCustomGroup();
+  addFieldToGroup(g.id, name);
+  g.enabled = true;
+  renderGroups();
+  recomputeAll();
+}
+
+// ── Groups ────────────────────────────────────────────────────────────────
+function addCustomGroup() {
+  groupSeq++;
+  const g = { id: 'g' + groupSeq, label: 'Custom group ' + groupSeq, movingList: [], anchorName: null, anchorAuto: true, enabled: true, custom: true };
+  groups.push(g);
+  renderGroups();
+  return g;
+}
+
+function removeGroup(id) {
+  groups = groups.filter(g => g.id !== id);
+  renderGroups();
+  recomputeAll();
+}
+
+function getGroup(id) { return groups.find(g => g.id === id); }
+
+function toggleGroup(id, checked) {
+  const g = getGroup(id);
+  if (!g) return;
+  g.enabled = checked;
+  renderGroups();
+  recomputeAll();
+}
+
+function addFieldToGroup(id, presetName) {
+  const g = getGroup(id);
+  if (!g) return;
+  const input = document.getElementById('addInput-' + id);
+  const name = (presetName || (input ? input.value : '')).trim().toUpperCase();
+  if (!name) return;
+  if (!realFields().some(f => f.name === name)) { alert(`"${name}" was not found among this file's JOB-scroll fields.`); return; }
+  if (!g.movingList.includes(name)) g.movingList.push(name);
+  if (input) input.value = '';
+  renderGroups();
+  recomputeAll();
+}
+
+function removeFieldFromGroup(id, name) {
+  const g = getGroup(id);
+  if (!g) return;
+  g.movingList = g.movingList.filter(n => n !== name);
+  renderGroups();
+  recomputeAll();
+}
+
+function moveFieldInGroup(id, name, delta) {
+  const g = getGroup(id);
+  if (!g) return;
+  const i = g.movingList.indexOf(name);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= g.movingList.length) return;
+  [g.movingList[i], g.movingList[j]] = [g.movingList[j], g.movingList[i]];
+  renderGroups();
+  recomputeAll();
+}
+
+function onAnchorChange(id) {
+  const g = getGroup(id);
+  if (!g) return;
+  const sel = document.getElementById('anchorSelect-' + id);
+  g.anchorName = sel.value || null;
+  g.anchorAuto = false;
+  recomputeAll();
+}
+
+function onLabelChange(id, val) {
+  const g = getGroup(id);
+  if (g) g.label = val || g.label;
+}
+
+function anchorOptionsHtml(g) {
+  const excluded = new Set(g.movingList);
+  const topSelected = g.anchorName === TOP_ANCHOR ? 'selected' : '';
+  const opts = realFields().filter(f => !excluded.has(f.name))
+    .map(f => `<option value="${f.name}" ${f.name === g.anchorName ? 'selected' : ''}>${f.seq} — ${f.name}</option>`)
+    .join('');
+  return `<option value="">— choose a field —</option>`
+       + `<option value="${TOP_ANCHOR}" ${topSelected}>⤒ Top of JOB scroll (insert first)</option>`
+       + opts;
+}
+
+function renderGroups() {
+  const container = document.getElementById('groupsContainer');
+  container.innerHTML = '';
+  document.getElementById('noGroupsMsg').style.display = groups.length ? 'none' : 'block';
+
+  groups.forEach(g => {
+    // keep anchor valid / auto-refresh
+    if (g.anchorAuto || !g.anchorName || g.movingList.includes(g.anchorName)) {
+      g.anchorName = autoAnchor(allFields, g.movingList);
+    }
+
+    const card = document.createElement('div');
+    card.className = 'group-card' + (g.enabled ? '' : ' disabled');
+    card.innerHTML = `
+      <div class="group-hdr">
+        <input type="checkbox" ${g.enabled ? 'checked' : ''} onchange="toggleGroup('${g.id}', this.checked)" title="Include this group in the download">
+        <input class="group-label" value="${g.label}" oninput="onLabelChange('${g.id}', this.value)">
+        <button class="group-remove" onclick="removeGroup('${g.id}')">✕ Remove group</button>
+      </div>
+      <div class="group-addfield">
+        <input id="addInput-${g.id}" type="text" list="fieldOptions" placeholder="Type a field name (e.g. LOCATION)…" onkeydown="if(event.key==='Enter'){addFieldToGroup('${g.id}');event.preventDefault();}">
+        <button class="btn btn-blue btn-sm" onclick="addFieldToGroup('${g.id}')">+ Add field</button>
+      </div>
+      <div class="moving-list" id="movingList-${g.id}"></div>
+      <div class="anchor-row">
+        <label>Insert immediately after:</label>
+        <select id="anchorSelect-${g.id}" onchange="onAnchorChange('${g.id}')">${anchorOptionsHtml(g)}</select>
+        ${g.anchorAuto ? '<span class="anchor-auto-tag">AUTO</span>' : ''}
+      </div>
+      <div class="group-changelog" id="groupLog-${g.id}"></div>
+    `;
+    container.appendChild(card);
+
+    const listEl = card.querySelector('#movingList-' + g.id);
+    g.movingList.forEach((name, idx) => {
+      const f = allFields.find(x => x.name === name);
+      const row = document.createElement('div');
+      row.className = 'moving-row';
+      row.innerHTML = `
+        <span class="pos-num">${idx + 1}</span>
+        <span class="fname">${name}</span>
+        <span class="fseq">was seq ${f ? f.seq : '?'}</span>
+        <button class="row-btn" title="Move up" ${idx === 0 ? 'disabled' : ''} onclick="moveFieldInGroup('${g.id}','${name}',-1)">▲</button>
+        <button class="row-btn" title="Move down" ${idx === g.movingList.length - 1 ? 'disabled' : ''} onclick="moveFieldInGroup('${g.id}','${name}',1)">▼</button>
+        <button class="row-btn remove" title="Remove" onclick="removeFieldFromGroup('${g.id}','${name}')">✕</button>
+      `;
+      listEl.appendChild(row);
+    });
+  });
+}
+
+// ── Recompute everything (preview) ──────────────────────────────────────────
+function recomputeAll() {
+  const { seqMap, originalMap, perGroup } = simulateGroups(allFields, groups);
+
+  // Per-group mini change logs
+  groups.forEach((g, i) => {
+    const el = document.getElementById('groupLog-' + g.id);
+    if (!el) return;
+    const target = perGroup[i];
+    if (!target) { el.innerHTML = ''; return; }
+    el.innerHTML = target.map(t => {
+      const cur = originalMap.get(t.name);
+      const finalSeq = seqMap.get(t.name);
+      return `<div><span style="font-weight:700;">${t.name.padEnd(18,' ')}</span> `
+        + `<span style="color:var(--red);">${String(cur).padStart(3)}</span>`
+        + `<span style="color:var(--green);font-weight:700;"> → </span>`
+        + `<span style="color:var(--green);">${String(finalSeq).padStart(3)}</span></div>`;
+    }).join('');
+  });
+
+  // Combined change log
+  const changed = [];
+  originalMap.forEach((origSeq, name) => {
+    const finalSeq = seqMap.get(name);
+    if (finalSeq !== origSeq) changed.push({ name, from: origSeq, to: finalSeq });
+  });
+  changed.sort((a, b) => a.to - b.to);
+
+  const logEl = document.getElementById('changeLog');
+  if (!changed.length) {
+    logEl.innerHTML = '';
+  } else {
+    logEl.innerHTML = changed.map(c =>
+      `<div><span style="color:var(--navy);font-weight:700;">${c.name.padEnd(18,' ')}</span>  `
+      + `<span style="color:var(--red);">${String(c.from).padStart(3)}</span>`
+      + `<span style="color:var(--green);font-weight:700;"> → </span>`
+      + `<span style="color:var(--green);">${String(c.to).padStart(3)}</span></div>`
+    ).join('') + `<div style="margin-top:8px;border-top:1px solid #CCC;padding-top:8px;color:var(--mid);font-family:Arial;font-size:11px;">`
+      + `${changed.length} field(s) change. All other fields and content in the file are unchanged.</div>`;
+  }
+
+  const btn = document.getElementById('btnApply');
+  const anyIncomplete = groups.some(g => g.enabled && g.movingList.length && !g.anchorName);
+  btn.disabled = !changed.length || anyIncomplete;
+
+  document.getElementById('btnPrint').disabled = !changed.length && !lastApplied;
+
+  document.getElementById('infoStatus').innerHTML = changed.length
+    ? badge('warn', `⚠ ${changed.length} field(s) queued`)
+    : badge('ok', '✔ No changes queued');
+
+  renderPrintSummary();
+}
+
+// ── Field datalist (shared across all "add field" inputs) ──────────────────
+function refreshFieldDatalist() {
+  let dl = document.getElementById('fieldOptions');
+  if (!dl) {
+    dl = document.createElement('datalist');
+    dl.id = 'fieldOptions';
+    document.body.appendChild(dl);
+  }
+  dl.innerHTML = realFields().map(f => `<option value="${f.name}">`).join('');
+}
+
+// ── Apply & download ───────────────────────────────────────────────────────
+function setSeq(xml, fieldName, newSeq) {
+  const lines = xml.split('\n');
+  let found = false;
+  for (let i = 0; i < lines.length; i++) {
+    if (!lines[i].includes(`<szBcItemName>${fieldName}</szBcItemName>`)) continue;
+    let hasJOB = false;
+    for (let j = i + 1; j < Math.min(i + 20, lines.length); j++) {
+      if (lines[j].includes('<szBcItemName>')) break;
+      if (lines[j].includes('<szRecName>JOB</szRecName>')) { hasJOB = true; break; }
+    }
+    if (!hasJOB || found) continue;
+    for (let j = i + 1; j < Math.min(i + 20, lines.length); j++) {
+      const m = lines[j].match(/<nSeq>(\d+)<\/nSeq>/);
+      if (m) {
+        lines[j] = lines[j].replace(`<nSeq>${m[1]}</nSeq>`, `<nSeq>${newSeq}</nSeq>`);
+        found = true;
+        break;
+      }
+    }
+  }
+  return lines.join('\n');
+}
+
+function applyAndDownload() {
+  const activeGroups = groups.filter(g => g.enabled && g.movingList.length && g.anchorName);
+  if (!activeGroups.length) { alert('Check at least one group with fields in it first.'); return; }
+
+  const { seqMap, originalMap, perGroup } = simulateGroups(allFields, activeGroups);
+  if (perGroup.some(t => !t)) { alert('Could not compute target sequences for one or more groups — check each group has a valid anchor.'); return; }
+
+  let xml = xmlContent;
+
+  // Pass 1: shift every moving field (across all active groups) to a unique temp value
+  let temp = 9800;
+  activeGroups.forEach(g => { g.movingList.forEach(name => { xml = setSeq(xml, name, temp++); }); });
+
+  // Pass 2: apply each group's real target — safe in any order, all mutually distinct
+  activeGroups.forEach((g, i) => { perGroup[i].forEach(t => { xml = setSeq(xml, t.name, t.seq); }); });
+
+  const proj = (document.getElementById('projectLabel').value.trim() || '')
+               .replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_').replace(/^_|_$/, '');
+  const suffix = proj ? `_${proj}_RESEQUENCED` : '_RESEQUENCED';
+  const outName = xmlFileName.replace(/\.xml$/i, `${suffix}.XML`);
+
+  const blob = new Blob([xml], { type: 'application/xml' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = outName; a.click();
+  URL.revokeObjectURL(url);
+
+  const summary = activeGroups.map(g => {
+    const anchorLabel = g.anchorName === TOP_ANCHOR ? 'top of JOB scroll' : g.anchorName;
+    return `${g.label}: ${g.movingList.join(' → ')} (after ${anchorLabel})`;
+  }).join('<br>');
+  document.getElementById('alertBox').innerHTML = alert_('ok', '✔',
+    `<strong>Downloaded: ${outName}</strong><br>`
+  + `Import via App Designer: <em>Tools → Copy Project → From File</em>.<br>`
+  + `<span style="font-size:11px;">${summary}</span>`
+  );
+
+  // Capture the record for the print/PDF summary — reflects exactly what was
+  // downloaded, not whatever the live group selections happen to be later.
+  const changed = [];
+  originalMap.forEach((origSeq, name) => {
+    const finalSeq = seqMap.get(name);
+    if (finalSeq !== origSeq) changed.push({ name, from: origSeq, to: finalSeq });
+  });
+  changed.sort((a, b) => a.to - b.to);
+
+  lastApplied = {
+    timestamp: new Date(),
+    sourceFileName: xmlFileName,
+    outputFileName: outName,
+    ci: detectedCi,
+    project: (document.getElementById('projectLabel').value || '').trim(),
+    totalFields: realFields().length,
+    groups: activeGroups.map(g => ({
+      label: g.label,
+      anchorName: g.anchorName,
+      movingList: g.movingList.slice(),
+    })),
+    changed,
+  };
+  renderPrintSummary();
+  document.getElementById('btnPrint').disabled = false;
+}
+
+// ── Print / PDF summary ──────────────────────────────────────────────────────
+function formatAnchorLabel(anchorName) {
+  return anchorName === TOP_ANCHOR ? 'Top of JOB scroll' : anchorName;
+}
+
+function computeLiveChanged() {
+  const { seqMap, originalMap } = simulateGroups(allFields, groups);
+  const changed = [];
+  originalMap.forEach((origSeq, name) => {
+    const finalSeq = seqMap.get(name);
+    if (finalSeq !== origSeq) changed.push({ name, from: origSeq, to: finalSeq });
+  });
+  changed.sort((a, b) => a.to - b.to);
+  return changed;
+}
+
+function changedListsEqual(a, b) {
+  if (a.length !== b.length) return false;
+  const key = arr => arr.map(x => `${x.name}:${x.from}:${x.to}`).sort().join('|');
+  return key(a) === key(b);
+}
+
+// Rebuilds the hidden #printSummary block from either the last actually-
+// downloaded state (an accurate record) or, if nothing has been downloaded
+// yet this session, a clearly-labeled live preview.
+function renderPrintSummary() {
+  const el = document.getElementById('printSummary');
+  if (!el) return;
+  if (!xmlFileName) { el.innerHTML = ''; return; }
+
+  const now = new Date();
+  let data, isPreview, stale = false;
+
+  if (lastApplied) {
+    data = lastApplied;
+    isPreview = false;
+    stale = !changedListsEqual(computeLiveChanged(), lastApplied.changed);
+  } else {
+    data = {
+      timestamp: now,
+      sourceFileName: xmlFileName,
+      outputFileName: null,
+      ci: detectedCi,
+      project: (document.getElementById('projectLabel').value || '').trim(),
+      totalFields: realFields().length,
+      groups: groups.filter(g => g.enabled && g.movingList.length && g.anchorName)
+        .map(g => ({ label: g.label, anchorName: g.anchorName, movingList: g.movingList.slice() })),
+      changed: computeLiveChanged(),
+    };
+    isPreview = true;
+  }
+
+  let html = '';
+  html += `<div class="ps-title">CI XML Field Resequencer — Change Summary</div>`;
+  html += `<div class="ps-meta">Generated ${now.toLocaleString()}</div>`;
+
+  if (isPreview) {
+    html += `<div class="alert alert-warn" style="margin-bottom:12px;"><span class="alert-icon">⚠</span><div><strong>Preview only — not yet downloaded.</strong> Click Apply &amp; Download first for a record that matches an actual output file.</div></div>`;
+  } else if (stale) {
+    html += `<div class="alert alert-warn" style="margin-bottom:12px;"><span class="alert-icon">⚠</span><div><strong>Current selections have changed since this was downloaded.</strong> This record reflects the file actually produced on ${data.timestamp.toLocaleString()} — download again to update it.</div></div>`;
+  }
+
+  html += `<div class="ps-meta">`
+    + `<strong>Source file:</strong> ${data.sourceFileName}<br>`
+    + (data.outputFileName ? `<strong>Downloaded as:</strong> ${data.outputFileName}<br>` : '')
+    + `<strong>CI:</strong> ${data.ci}<br>`
+    + (data.project ? `<strong>Project:</strong> ${data.project}<br>` : '')
+    + `<strong>Total JOB-scroll fields:</strong> ${data.totalFields}<br>`
+    + `<strong>${isPreview ? 'As of' : 'Downloaded'}:</strong> ${data.timestamp.toLocaleString()}`
+    + `</div>`;
+
+  html += `<div class="ps-section-title">Groups applied</div>`;
+  if (!data.groups.length) {
+    html += `<div class="ps-footnote">No groups were active.</div>`;
+  } else {
+    data.groups.forEach(g => {
+      html += `<div class="ps-group"><span class="ps-group-name">${g.label}</span><br>`
+        + `<span class="ps-group-detail">${g.movingList.join(' → ')} — inserted after ${formatAnchorLabel(g.anchorName)}</span></div>`;
+    });
+  }
+
+  html += `<div class="ps-section-title">Sequence changes</div>`;
+  if (!data.changed.length) {
+    html += `<div class="ps-footnote">No fields changed.</div>`;
+  } else {
+    html += `<table class="ps-table"><thead><tr><th>Field</th><th>Was</th><th>Now</th></tr></thead><tbody>`
+      + data.changed.map(c => `<tr><td>${c.name}</td><td>${c.from}</td><td>${c.to}</td></tr>`).join('')
+      + `</tbody></table>`;
+    html += `<div class="ps-footnote">${data.changed.length} of ${data.totalFields} JOB-scroll fields changed. All other fields and content in the file are unchanged.</div>`;
+  }
+
+  html += `<div class="ps-footnote" style="margin-top:16px;border-top:1px solid #CCD5E3;padding-top:8px;">CI XML Field Resequencer v2.2 — PSL, PeopleSoft Learning</div>`;
+
+  el.innerHTML = html;
+}
+
+function printSummary() {
+  renderPrintSummary();
+  window.print();
+}
+
+// Safety net so Ctrl+P / browser print also gets a freshly-rendered summary,
+// not just the button.
+window.addEventListener('beforeprint', renderPrintSummary);
+
+// ── Reset ──────────────────────────────────────────────────────────────────
+function resetTool() {
+  xmlContent = ''; xmlFileName = ''; detectedCi = ''; allFields = []; groups = []; groupSeq = 0;
+  lastApplied = null;
+  document.getElementById('fileInput').value = '';
+  document.getElementById('analysis').style.display = 'none';
+  document.getElementById('headerMeta').style.display = 'none';
+  document.getElementById('headerSub').textContent = 'PeopleSoft HCM  |  Drop a CI project XML file to begin';
+  document.getElementById('projectLabel').value = '';
+  document.getElementById('printSummary').innerHTML = '';
+  dz.classList.remove('loaded', 'drag');
+  dz.innerHTML = `
+    <div class="dz-icon">📂</div>
+    <h2>Drop CI Project XML here or click to browse</h2>
+    <p>Only the fields in a checked group change sequence — everything else in the file is untouched.</p>`;
+}
+
+// ── Header subtitle ────────────────────────────────────────────────────────
+function updateHeader() {
+  const proj = (document.getElementById('projectLabel').value || '').trim();
+  let sub = 'PeopleSoft HCM';
+  if (detectedCi) sub += ' — ' + detectedCi;
+  if (proj)       sub += '  |  ' + proj;
+  document.getElementById('headerSub').textContent = sub;
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function alert_(type, icon, msg) {
+  return `<div class="alert alert-${type}"><span class="alert-icon">${icon}</span><div>${msg}</div></div>`;
+}
+function badge(type, text) {
+  return `<span class="badge badge-${type}">${text}</span>`;
+}
+</script>
+</body>
+</html>
